@@ -559,7 +559,10 @@ class ClipboardImages internal constructor(
             putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
             putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, ScreenshotImageSource.MAX_QUERY_ROWS)
         }
-        val screenshots = if (includeRecent) requireNotNull(context.contentResolver.query(collection, columns, args, null)) {
+        val screenshots = if (includeRecent) requireNotNull(if (AndroidPlatform.contentQueryArgs)
+            context.contentResolver.query(collection, columns, args, null)
+        else context.contentResolver.query(collection, columns, filter.selection, filter.arguments.toTypedArray(),
+            "${MediaStore.Images.Media.DATE_ADDED} DESC")) {
             "MediaStore query unavailable"
         }.use { cursor ->
             buildList {
@@ -592,7 +595,10 @@ class ClipboardImages internal constructor(
                         batch.map { it.key.toString() }.toTypedArray())
                     putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, batch.size)
                 }
-                requireNotNull(context.contentResolver.query(collection, columns, fixedArgs, null)) {
+                requireNotNull(if (AndroidPlatform.contentQueryArgs)
+                    context.contentResolver.query(collection, columns, fixedArgs, null)
+                else context.contentResolver.query(collection, columns, selection,
+                    batch.map { it.key.toString() }.toTypedArray(), null)) {
                     "Pinned MediaStore query unavailable"
                 }.use { cursor ->
                     var scanned = 0
@@ -618,7 +624,10 @@ class ClipboardImages internal constructor(
             putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
             putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, ScreenshotImageSource.RECENT_PHOTO_LIMIT)
         }
-        return requireNotNull(context.contentResolver.query(collection, columns, args, null)) {
+        return requireNotNull(if (AndroidPlatform.contentQueryArgs)
+            context.contentResolver.query(collection, columns, args, null)
+        else context.contentResolver.query(collection, columns, null, null,
+            "${MediaStore.Images.Media.DATE_ADDED} DESC")) {
             "MediaStore query unavailable"
         }.use { cursor ->
             buildList {

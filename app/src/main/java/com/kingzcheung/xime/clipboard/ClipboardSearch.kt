@@ -96,13 +96,19 @@ internal object ClipboardSearch {
 /** Pinyin initials from Android's ICU (Han-Latin); cached per character. */
 internal object AndroidPinyinInitials {
     private val cache = HashMap<Char, Char?>()
+    // ICU's implementation exists on older Android, before this class became a public SDK API.
     private val transliterator by lazy {
-        runCatching { android.icu.text.Transliterator.getInstance("Han-Latin; Latin-ASCII") }.getOrNull()
+        runCatching {
+            val type = Class.forName("android.icu.text.Transliterator")
+            type.getMethod("getInstance", String::class.java).invoke(null, "Han-Latin; Latin-ASCII") to
+                type.getMethod("transliterate", String::class.java)
+        }.getOrNull()
     }
 
     @Synchronized
     fun initialOf(c: Char): Char? = cache.getOrPut(c) {
-        transliterator?.transliterate(c.toString())?.firstOrNull { it.isLetter() }?.lowercaseChar()
+        transliterator?.let { (instance, method) -> method.invoke(instance, c.toString()) as String }
+            ?.firstOrNull { it.isLetter() }?.lowercaseChar()
     }
 }
 

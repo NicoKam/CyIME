@@ -3,7 +3,6 @@ package com.kingzcheung.xime.ui.caption
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -245,11 +244,8 @@ class CaptionCaptureService : Service(), LifecycleOwner, SavedStateRegistryOwner
 
     private fun notification(): Notification {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(CHANNEL) == null)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "悬浮字幕", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "悬浮字幕在听手机里的声音时显示，点「停止」关掉"
-                setShowBadge(false)
-            })
+        com.kingzcheung.xime.platform.AndroidCompat.ensureNotificationChannel(manager, CHANNEL, "悬浮字幕",
+            "悬浮字幕在听手机里的声音时显示，点「停止」关掉")
         val stop = PendingIntent.getService(this, 0, Intent(this, CaptionCaptureService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val open = PendingIntent.getActivity(this, 0, Intent(this, CaptionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

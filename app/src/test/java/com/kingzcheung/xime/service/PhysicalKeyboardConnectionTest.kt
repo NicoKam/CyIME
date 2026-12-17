@@ -5,7 +5,13 @@ import android.view.KeyEvent
 import org.junit.Assert.*
 import org.junit.Test
 import org.mockito.kotlin.*
+import android.app.Application
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class PhysicalKeyboardConnectionTest {
     private fun device(virtual: Boolean = false, enabled: Boolean = true,
                        type: Int = InputDevice.KEYBOARD_TYPE_ALPHABETIC, keyboardSource: Boolean = true,
@@ -25,6 +31,19 @@ class PhysicalKeyboardConnectionTest {
 
     @Test fun `disabled and non keyboard devices do not count`() {
         assertFalse(hasPhysicalTextKeyboard(listOf(device(enabled = false), device(keyboardSource = false)), setOf("kbd")))
+    }
+
+    @Test @Config(sdk = [25])
+    fun legacyDeviceMustStillBePhysicalAlphabeticAndPreviouslyTyped() {
+        val keyboard = mock<InputDevice> {
+            on { isVirtual } doReturn false
+            on { keyboardType } doReturn InputDevice.KEYBOARD_TYPE_ALPHABETIC
+            on { supportsSource(InputDevice.SOURCE_KEYBOARD) } doReturn true
+            on { descriptor } doReturn "kbd"
+        }
+        assertTrue(hasPhysicalTextKeyboard(listOf(keyboard), setOf("kbd")))
+        assertFalse(hasPhysicalTextKeyboard(listOf(keyboard), emptySet()))
+        assertFalse(hasPhysicalTextKeyboard(emptyList(), setOf("kbd")))
     }
 
     @Test fun `physical alphabetic keyboard connects and removal clears connection`() {

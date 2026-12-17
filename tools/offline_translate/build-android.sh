@@ -21,11 +21,11 @@ if [ ! -d "$WORK/slimt" ]; then
 fi
 git -C "$WORK/slimt" checkout -q $COMMIT
 git -C "$WORK/slimt" submodule update --init --recursive
-for abi in arm64-v8a x86_64; do
+for abi in arm64-v8a; do
   cmake -S "$HERE" -B "$WORK/build-$abi" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static \
+    -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-25 -DANDROID_STL=c++_static \
     -DSLIMT_SOURCE_DIR="$WORK/slimt"
   # One compile job at a time keeps memory low (AGENTS.md: heavy builds run alone).
   cmake --build "$WORK/build-$abi" --target cytranslate -j "${JOBS:-2}"

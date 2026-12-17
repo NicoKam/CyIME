@@ -2,6 +2,8 @@
 
 package com.kingzcheung.xime.clipboard
 
+import com.kingzcheung.xime.platform.AndroidCompat
+
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ContentValues
@@ -216,8 +218,11 @@ class ClipboardManager private constructor(private val context: Context) {
             val clipData = androidClipboardManager.primaryClip
             if (clipData != null && clipData.itemCount > 0) {
                 val item = clipData.getItemAt(0)
+                val clipTimestamp = AndroidCompat.clipboardTimestamp(androidClipboardManager, clipData, newCopy = live)
+                // Old systems cannot date a pre-existing copy after process death; do not import it as fresh.
+                if (!AndroidPlatform.clipboardTimestamp && clipTimestamp == 0L) return
                 // 系统标记为敏感（如密码管理器复制的密码）或无痕中：不进入历史、图片预览与同步。
-                val clipKey = PrivateClipMemory.key(clipData.description.timestamp,
+                val clipKey = PrivateClipMemory.key(clipTimestamp,
                     item.text ?: item.uri?.toString() ?: item.intent?.toUri(0))
                 val sensitive = clipData.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
                 val manualIncognito = com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(context)
@@ -248,7 +253,7 @@ class ClipboardManager private constructor(private val context: Context) {
                 }, imageMime)
                 val imageSource = imageSources.firstOrNull()
                 if (imageSource != null) {
-                    lastReadClipTimestamp = clipData.description.timestamp
+                    lastReadClipTimestamp = clipTimestamp
                     // 图片粘贴失败时写入系统剪贴板是兼容回退，不是用户新复制。
                     // Pictures copied as passwords are never kept, switch or not.
                     if (private || secret || clipData.description.label == INTERNAL_IMAGE_CLIP_LABEL) {
@@ -262,7 +267,7 @@ class ClipboardManager private constructor(private val context: Context) {
                     }
                     fun mimeOf(source: CopiedImageSource) = source.resolvedMime?.takeIf { it.startsWith("image/") } ?: imageMime ?: "image/png"
                     // 一次复制了几张图（相册多选）：每张都记进图片历史，只给第一张弹提示（#174）。
-                    images.capture(Uri.parse(imageSource.uri), clipData.description.timestamp, mimeOf(imageSource),
+                    images.capture(Uri.parse(imageSource.uri), clipTimestamp, mimeOf(imageSource),
                         more = imageSources.drop(1).map { Uri.parse(it.uri) to mimeOf(it) })
                     return
                 }
@@ -278,10 +283,10 @@ class ClipboardManager private constructor(private val context: Context) {
                     } + " sensitive=" + sensitive + " privacy=" + privacy + " empty=" + text.isNullOrEmpty())
                 if (!text.isNullOrEmpty()) {
                     // 读到内容才算读过：系统不给读时拿到的是空的，弹出键盘时还要补读。
-                    lastReadClipTimestamp = clipData.description.timestamp
+                    lastReadClipTimestamp = clipTimestamp
                     if (clipData.description.label == VerificationCodeSmsReceiver.CLIP_LABEL && VerificationCodeExtractor.isCode(text)) {
                         // Automatic SMS codes stay in memory and never enter history or sync.
-                        val timestamp = clipData.description.timestamp
+                        val timestamp = clipTimestamp
                         val expiresAt = smsCodeExpiresAt(timestamp,
                             clipData.description.extras?.getLong(CODE_EXPIRES_EXTRA, 0L) ?: 0L)
                         val remaining = expiresAt - System.currentTimeMillis()
@@ -339,8 +344,8 @@ class ClipboardManager private constructor(private val context: Context) {
         if (_verificationCode.value?.timestamp == timestamp) _verificationCode.value = null
         runCatching {
             val description = androidClipboardManager.primaryClipDescription
-            if (description?.label == VerificationCodeSmsReceiver.CLIP_LABEL && description.timestamp == timestamp) {
-                androidClipboardManager.clearPrimaryClip()
+            if (description?.label == VerificationCodeSmsReceiver.CLIP_LABEL && AndroidCompat.clipboardTimestamp(androidClipboardManager) == timestamp) {
+                AndroidCompat.clearClipboard(androidClipboardManager)
             }
         }.onFailure { Log.w(TAG, "Could not clear expired SMS code", it) }
     }
@@ -421,7 +426,8 @@ class ClipboardManager private constructor(private val context: Context) {
             lastOpenCheckAt = now
         }
         val description = runCatching { androidClipboardManager.primaryClipDescription }.getOrNull() ?: return
-        val timestamp = description.timestamp
+        val timestamp = AndroidCompat.clipboardTimestamp(androidClipboardManager)
+        if (!AndroidPlatform.clipboardTimestamp && timestamp == 0L) return
         if (timestamp != openTriedClip) { openTriedClip = timestamp; openTries = 0 }
         // 打开剪贴板面板就是要看刚复制的：不受弹出键盘的补读次数限制，读过的照样不再读。
         if (openTries >= OPEN_READ_TRIES && !boardOpened) return
@@ -1118,11 +1124,13 @@ class ClipboardManager private constructor(private val context: Context) {
     fun copyToSystemClipboard(text: String) {
         val clip = ClipData.newPlainText("kime_clipboard", text)
         androidClipboardManager.setPrimaryClip(clip)
+        if (!AndroidPlatform.clipboardTimestamp) AndroidCompat.clipboardTimestamp(androidClipboardManager, newCopy = true)
     }
 
     /** Text arriving from a paired device: the same as a copy, but filed as received in history. */
     fun copyReceivedToSystemClipboard(text: String) {
         androidClipboardManager.setPrimaryClip(ClipData.newPlainText(RECEIVED_CLIP_LABEL, text))
+        if (!AndroidPlatform.clipboardTimestamp) AndroidCompat.clipboardTimestamp(androidClipboardManager, newCopy = true)
     }
 
     /**
@@ -1137,7 +1145,7 @@ class ClipboardManager private constructor(private val context: Context) {
         }
         androidClipboardManager.setPrimaryClip(clip)
         // 键盘没在监听（不是当前输入法）时也要按时清掉。
-        val timestamp = runCatching { androidClipboardManager.primaryClipDescription?.timestamp }.getOrNull() ?: return
+        val timestamp = runCatching { AndroidCompat.clipboardTimestamp(androidClipboardManager, newCopy = true) }.getOrNull() ?: return
         Handler(Looper.getMainLooper()).postDelayed({ expireSmsCode(timestamp) }, ttlMs)
     }
 

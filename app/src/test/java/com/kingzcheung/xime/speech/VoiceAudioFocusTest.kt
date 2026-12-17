@@ -48,6 +48,42 @@ class VoiceAudioFocusTest {
         verify(audio, never()).setStreamVolume(any(), any(), any())
     }
 
+    @Test @Config(sdk = [25])
+    @Suppress("DEPRECATION")
+    fun legacyPauseReleasesTheExactListenerAfterTheLastOwner() {
+        SettingsPreferences.setSttOtherAudio(app, VoiceOtherAudio.PAUSE)
+        whenever(audio.requestAudioFocus(any(), eq(AudioManager.STREAM_MUSIC),
+            eq(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE))).thenReturn(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        val focus = VoiceAudioFocus(context)
+        val first = Any()
+        val second = Any()
+        focus.acquire(first)
+        focus.acquire(second)
+        val listener = argumentCaptor<AudioManager.OnAudioFocusChangeListener>()
+        verify(audio).requestAudioFocus(listener.capture(), eq(AudioManager.STREAM_MUSIC),
+            eq(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE))
+        focus.release(first)
+        verify(audio, never()).abandonAudioFocus(any())
+        focus.release(second)
+        verify(audio).abandonAudioFocus(listener.firstValue)
+        focus.release(second)
+        verify(audio, times(1)).abandonAudioFocus(listener.firstValue)
+    }
+
+    @Test @Config(sdk = [25])
+    @Suppress("DEPRECATION")
+    fun legacyRefusedPauseRestoresMutedMedia() {
+        SettingsPreferences.setSttOtherAudio(app, VoiceOtherAudio.PAUSE)
+        whenever(audio.requestAudioFocus(any(), any(), any())).thenReturn(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        val focus = VoiceAudioFocus(context)
+        val owner = Any()
+        focus.acquire(owner)
+        verify(audio).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+        focus.release(owner)
+        verify(audio).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+        verify(audio, never()).abandonAudioFocus(any())
+    }
+
     @Test fun pauseAsksForExclusiveFocusAndGivesItBack() {
         SettingsPreferences.setSttOtherAudio(app, VoiceOtherAudio.PAUSE)
         focusAnswers(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)

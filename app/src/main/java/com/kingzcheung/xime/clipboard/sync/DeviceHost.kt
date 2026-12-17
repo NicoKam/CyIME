@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.clipboard.sync
 
+import com.kingzcheung.xime.platform.AndroidCompat
+
 import android.content.ClipboardManager as AndroidClipboardManager
 import android.content.Context
 import android.net.nsd.NsdManager
@@ -554,11 +556,12 @@ object DeviceHost {
     private fun readSystemClip(): RawClip {
         if (IncognitoState.active || SettingsPreferences.isIncognito(context)) return RawClip.Blocked
         val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as AndroidClipboardManager
-        val stamp = try { manager.primaryClipDescription?.timestamp ?: 0L } catch (_: SecurityException) { return RawClip.Blocked }
+        val stamp = try { AndroidCompat.clipboardTimestamp(manager) } catch (_: SecurityException) { return RawClip.Blocked }
+        if (!com.kingzcheung.xime.platform.AndroidPlatform.clipboardTimestamp && stamp == 0L) return RawClip.Blocked
         lastServed?.takeIf { stamp != 0L && it.first == stamp }?.let { return RawClip.Cached(it.second) }
         val clip = try { manager.primaryClip } catch (_: SecurityException) { null } ?: return RawClip.Blocked
         val description = clip.description
-        val timestamp = description?.timestamp ?: 0L
+        val timestamp = AndroidCompat.clipboardTimestamp(manager, clip)
         if (description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true ||
             description?.label == VerificationCodeSmsReceiver.CLIP_LABEL) return RawClip.Fresh(timestamp, null)
         return RawClip.Fresh(timestamp, clip.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString())

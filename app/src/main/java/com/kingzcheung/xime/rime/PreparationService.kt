@@ -1,7 +1,6 @@
 package com.kingzcheung.xime.rime
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
@@ -109,11 +108,8 @@ class PreparationService : Service() {
 
     private fun notification(state: PreparationProgress.State): Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        if (manager?.getNotificationChannel(CHANNEL) == null)
-            manager?.createNotificationChannel(NotificationChannel(CHANNEL, "准备词库", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "首次使用或应用更新后准备词库，完成后通知自动消失"
-                setShowBadge(false)
-            })
+        com.kingzcheung.xime.platform.AndroidCompat.ensureNotificationChannel(manager, CHANNEL, "准备词库",
+            "首次使用或应用更新后准备词库，完成后通知自动消失")
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
             android.app.PendingIntent.getActivity(this, 0, it, android.app.PendingIntent.FLAG_IMMUTABLE)
         }

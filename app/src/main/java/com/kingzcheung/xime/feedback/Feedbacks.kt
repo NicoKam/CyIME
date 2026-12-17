@@ -20,7 +20,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * 「问题反馈」主进程这边：开始、结束录日志，把录下的整理成一段「录下的日志」，存、删、看、上传、分享。
@@ -193,7 +192,8 @@ object Feedbacks {
                 }
             }
         }.apply { isDaemon = true; start() }
-        if (!p.waitFor(5, TimeUnit.SECONDS)) p.destroy()
+        reader.join(5000)
+        if (reader.isAlive) p.destroy()
         reader.join(1000)
         if (out.length > LOGCAT_CHARS) out.substring(out.length - LOGCAT_CHARS).substringAfter('\n') else out.toString()
     }.getOrDefault("")

@@ -67,7 +67,7 @@ class XimeApplication : Application(), ImageLoaderFactory {
         }
         // Model services run in separate processes. They must not copy/deploy the
         // same Rime directory or load the keyboard/plugin runtime a second time.
-        val processName = getProcessName()
+        val processName = com.kingzcheung.xime.platform.AndroidCompat.processName(this)
         if (processName != packageName) {
             com.kingzcheung.xime.service.CpuUsageLog.registerChild(this, processName)
             return

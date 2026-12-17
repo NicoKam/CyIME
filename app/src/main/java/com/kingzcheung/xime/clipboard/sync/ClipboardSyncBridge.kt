@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.clipboard.sync
 
+import com.kingzcheung.xime.platform.AndroidCompat
+
 import android.content.Context
 import android.content.ClipboardManager as AndroidClipboardManager
 import android.os.SystemClock
@@ -62,9 +64,11 @@ class ClipboardSyncBridge(
         private var lastRead: SyncClipboardSnapshot? = null
 
         override fun read(): SyncClipboardSnapshot {
-            val stamp = try { systemClipboard.primaryClipDescription?.timestamp ?: 0L } catch (_: SecurityException) {
+            val stamp = try { AndroidCompat.clipboardTimestamp(systemClipboard) } catch (_: SecurityException) {
                 return SyncClipboardSnapshot(null, 0, sensitive = true)
             }
+            if (!com.kingzcheung.xime.platform.AndroidPlatform.clipboardTimestamp && stamp == 0L)
+                return SyncClipboardSnapshot(null, 0, sensitive = true)
             lastRead?.takeIf { stamp != 0L && it.revision == stamp }?.let { return it }
             val clip = try { systemClipboard.primaryClip } catch (_: SecurityException) {
                 // Switching away from the default IME can revoke clipboard access.
@@ -75,7 +79,7 @@ class ClipboardSyncBridge(
             // A copy made while the keyboard was private (password field, incognito) stays on this phone,
             // like one the system marks sensitive: history may keep it hidden (#95), sync never sends it.
             // 「允许其他设备连接本机」 already follows the same rule.
-            return SyncClipboardSnapshot(text, description?.timestamp ?: 0,
+            return SyncClipboardSnapshot(text, AndroidCompat.clipboardTimestamp(systemClipboard, clip),
                 description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true ||
                     description?.label == VerificationCodeSmsReceiver.CLIP_LABEL ||
                     com.kingzcheung.xime.settings.IncognitoState.active ||

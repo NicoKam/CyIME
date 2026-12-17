@@ -1,6 +1,5 @@
 package com.kingzcheung.xime.ui.theme
 
-import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -376,7 +375,7 @@ private fun screenInteractive(context: Context): Boolean =
 
 private fun systemAllowsMotion(context: Context): Boolean {
     val powerSave = runCatching { context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true }.getOrDefault(false)
-    val animations = runCatching { ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)
+    val animations = runCatching { com.kingzcheung.xime.platform.AndroidCompat.animatorsEnabled(context) }.getOrDefault(true)
     return BackgroundMotionGate.systemAllows(powerSave, animations)
 }
 

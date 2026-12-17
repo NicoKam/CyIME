@@ -1,6 +1,5 @@
 package com.kingzcheung.xime.runtime.adaptation
 
-import android.animation.ValueAnimator
 import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -52,7 +51,7 @@ class AndroidRuntimeSignalSource(context: Context) : RuntimeSignalSource {
         val thermal = if (AndroidPlatform.thermalStatus) read("thermal") { power?.let(ThermalApi::read) }
             else null
         val powerSave = read("powerSave") { power?.isPowerSaveMode }
-        val animations = read("animations") { ValueAnimator.areAnimatorsEnabled() }
+        val animations = read("animations") { com.kingzcheung.xime.platform.AndroidCompat.animatorsEnabled(context) }
         return RuntimeSignals(
             sampledAtMs = SystemClock.elapsedRealtime(),
             powerSave = powerSave,

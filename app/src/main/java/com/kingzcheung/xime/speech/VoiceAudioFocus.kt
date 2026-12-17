@@ -1,8 +1,6 @@
 package com.kingzcheung.xime.speech
 
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
@@ -56,7 +54,7 @@ internal class VoiceAudioFocus(
 
     private val lock = Any()
     private val owners = HashSet<Any>()
-    private var focusRequest: AudioFocusRequest? = null
+    private var focusRequest: (() -> Unit)? = null
     private var mutedMusic = false
     /** 压低前的媒体音量和压到的音量；-1 表示没压。 */
     private var volumeBefore = -1
@@ -101,14 +99,8 @@ internal class VoiceAudioFocus(
                 lowerMusic(manager)
                 return
             }
-            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
-                .setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build())
-                .setOnAudioFocusChangeListener { }
-                .build()
-            if (manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            val request = AudioFocusCompat.requestExclusive(manager)
+            if (request != null) {
                 focusRequest = request
                 FileLogger.w(TAG, "pause: focus granted")
                 mainHandler.postDelayed({ muteIfFocusIgnored(request) }, IGNORED_FOCUS_CHECK_MS)
@@ -123,7 +115,7 @@ internal class VoiceAudioFocus(
     } }
 
     /** 拿到焦点的那次录音还没结束、媒体还在放：播放器不理焦点，改为临时静音。 */
-    private fun muteIfFocusIgnored(request: AudioFocusRequest) { synchronized(lock) {
+    private fun muteIfFocusIgnored(request: () -> Unit) { synchronized(lock) {
         if (focusRequest !== request || mutedMusic) return
         try {
             val manager = audio ?: return
@@ -186,7 +178,7 @@ internal class VoiceAudioFocus(
         val request = focusRequest
         focusRequest = null
         if (request != null) try {
-            audio?.abandonAudioFocusRequest(request)
+            request()
             FileLogger.i(TAG, "pause: focus given back; resuming is up to the player")
         } catch (error: Exception) {
             FileLogger.w(TAG, "Abandoning audio focus failed", error)

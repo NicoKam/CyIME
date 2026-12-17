@@ -1,8 +1,6 @@
 package com.kingzcheung.xime.ui.theme
 
-import android.graphics.ImageDecoder
 import android.graphics.drawable.Animatable
-import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
@@ -40,9 +38,7 @@ internal fun rememberKeyboardGif(background: BackgroundConfig?, dark: Boolean, r
         gif = withContext(Dispatchers.IO) {
             try {
                 val file = themeImageFile(context, src) ?: return@withContext null
-                val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) as? AnimatedImageDrawable
-                    ?: return@withContext null
-                drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                val drawable = KeyboardGifDecoder.decode(file) ?: return@withContext null
                 KeyboardGif(src, drawable)
             } catch (_: Exception) {
                 null // 单帧 GIF 或平台解码器不支持时，保留原来的静态背景路径。
@@ -61,7 +57,7 @@ internal fun rememberKeyboardGif(background: BackgroundConfig?, dark: Boolean, r
     return player
 }
 
-/** Android 9 起由系统按 GIF 的帧间隔解码，不用每帧重组键盘或另存整屏位图。 */
+/** 共用动画解码器；旧系统通过 Movie 绘制，不预展开整屏帧位图。 */
 internal class KeyboardGif(val src: String, private val drawable: Drawable) : Drawable.Callback {
     private val animation = drawable as Animatable
     private val handler = Handler(Looper.getMainLooper())

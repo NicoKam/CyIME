@@ -2,6 +2,8 @@ package com.kingzcheung.xime.ocr
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import com.kingzcheung.xime.platform.AndroidPlatform
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
@@ -15,6 +17,36 @@ internal object OcrGallerySelection { val uri = MutableStateFlow<Uri?>(null) }
 
 internal fun loadOcrGalleryImage(context: Context, uri: Uri): Bitmap {
     val resolver = context.contentResolver
+    if (!AndroidPlatform.imageDecoder) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        requireNotNull(resolver.openInputStream(uri)).use { BitmapFactory.decodeStream(it, null, bounds) }
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "无法读取图片" }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val bitmap = requireNotNull(resolver.openInputStream(uri)).use {
+            requireNotNull(BitmapFactory.decodeStream(it, null, options)) { "无法解码图片" }
+        }
+        // BitmapFactory does not apply the camera's EXIF rotation.
+        val orientation = try {
+            requireNotNull(resolver.openInputStream(uri)).use {
+                android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+            }
+        } catch (_: java.io.IOException) { 1 }
+        val transform = Matrix().apply {
+            when (orientation) {
+                2 -> setScale(-1f, 1f)
+                3 -> setRotate(180f)
+                4 -> setScale(1f, -1f)
+                5 -> { setRotate(90f); postScale(-1f, 1f) }
+                6 -> setRotate(90f)
+                7 -> { setRotate(270f); postScale(-1f, 1f) }
+                8 -> setRotate(270f)
+            }
+        }
+        if (transform.isIdentity) return bitmap
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true).also { bitmap.recycle() }
+    }
     return ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
         val maxSide = maxOf(info.size.width, info.size.height)
         val ratio = minOf(1f, 2048f / maxSide)

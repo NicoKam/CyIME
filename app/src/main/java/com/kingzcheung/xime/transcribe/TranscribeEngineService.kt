@@ -2,7 +2,6 @@ package com.kingzcheung.xime.transcribe
 
 import android.app.ActivityManager
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -372,14 +371,8 @@ class TranscribeEngineService : Service() {
 
     private fun buildNotification(task: TranscribeTask?): Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        if (manager?.getNotificationChannel(CHANNEL) == null) { // minSdk 28 已有通知渠道
-            manager?.createNotificationChannel(
-                NotificationChannel(CHANNEL, "录音转文字", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "录音和转写进行中时显示，完成后自动消失"
-                    setShowBadge(false)
-                },
-            )
-        }
+        com.kingzcheung.xime.platform.AndroidCompat.ensureNotificationChannel(manager, CHANNEL, "录音转文字",
+            "录音和转写进行中时显示，完成后自动消失")
         val open = PendingIntent.getActivity(
             this,
             0,

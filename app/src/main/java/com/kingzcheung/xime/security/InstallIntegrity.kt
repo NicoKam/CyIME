@@ -1,7 +1,7 @@
 package com.kingzcheung.xime.security
 
 import android.content.Context
-import android.content.pm.PackageManager
+import com.kingzcheung.xime.platform.AndroidCompat
 import com.kingzcheung.xime.BuildConfig
 import java.security.MessageDigest
 
@@ -65,11 +65,9 @@ object InstallIntegrity {
     }
 
     private fun readSigners(context: Context): Pair<List<String>, List<String>>? = runCatching {
-        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        val signing = info.signingInfo ?: return null
-        val current = signing.apkContentsSigners.orEmpty().map { sha256(it.toByteArray()) }
-        val history = if (signing.hasMultipleSigners()) emptyList()
-        else signing.signingCertificateHistory.orEmpty().map { sha256(it.toByteArray()) }
+        val info = context.packageManager.getPackageInfo(context.packageName, AndroidCompat.signingFlags)
+        val current = AndroidCompat.signers(info).map { sha256(it.toByteArray()) }
+        val history = AndroidCompat.signerHistory(info).map { sha256(it.toByteArray()) }
         current to history
     }.getOrNull()
 

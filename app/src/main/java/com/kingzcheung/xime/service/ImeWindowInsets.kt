@@ -183,6 +183,9 @@ internal fun classifyBottomNav(r: BottomNavReading): BottomNavDecision {
     }
 }
 
+private fun WindowInsets.cutoutBottomPx(): Int =
+    if (AndroidPlatform.displayCutout) displayCutout?.safeInsetBottom ?: 0 else 0
+
 private fun WindowInsets.navBottomPx(): Int = if (AndroidPlatform.windowInsetTypes)
     getInsets(WindowInsets.Type.navigationBars()).bottom else @Suppress("DEPRECATION") systemWindowInsetBottom
 
@@ -209,7 +212,7 @@ internal fun readBottomNav(insets: WindowInsets, context: Context, window: Windo
         navPx = insets.navBottomPx(),
         tappablePx = insets.tappableBottomPx(),
         mandatoryPx = insets.mandatoryBottomPx(),
-        cutoutPx = insets.displayCutout?.safeInsetBottom ?: 0,
+        cutoutPx = insets.cutoutBottomPx(),
         imeButtonsPx = window?.let(::imeNavButtonHeightPx) ?: 0,
         navigationMode = readSetting { android.provider.Settings.Secure.getInt(resolver, "navigation_mode") },
         vendorGesture = vendorGestureNavigationOn(vendor) { global, key ->
@@ -412,7 +415,7 @@ internal fun fixedKeyboardTopPx(hostTop: Int, hostHeight: Int, targetHeight: Int
 internal fun fixedKeyboardMinimumInsetPx(insets: WindowInsets, window: Window, normalPx: Int,
     position: SettingsPreferences.KeyboardBottomPosition = SettingsPreferences.keyboardBottomPosition(window.context),
     reading: BottomNavReading = readBottomNav(insets, window.context, window)): Int {
-    if (!AndroidPlatform.gestureInsets) return maxOf(normalPx, insets.displayCutout?.safeInsetBottom ?: 0)
+    if (!AndroidPlatform.gestureInsets) return maxOf(normalPx, insets.cutoutBottomPx())
     val r = reading
     val controls = maxOf(r.cutoutPx, r.tappablePx, r.imeButtonsPx)
     return when (position) {
@@ -499,7 +502,7 @@ internal fun bottomGestureZoneTopInWindowPx(view: android.view.View): Int? {
  */
 internal fun floatingMinimumInsetPx(window: Window, insets: WindowInsets, normalPx: Int,
     reading: BottomNavReading = readBottomNav(insets, window.context, window)): Int {
-    if (!AndroidPlatform.gestureInsets) return maxOf(normalPx, insets.displayCutout?.safeInsetBottom ?: 0)
+    if (!AndroidPlatform.gestureInsets) return maxOf(normalPx, insets.cutoutBottomPx())
     val r = reading
     val controls = maxOf(r.cutoutPx, r.tappablePx, r.imeButtonsPx)
     return when (classifyBottomNav(r).kind) {

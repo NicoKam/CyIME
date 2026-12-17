@@ -13,7 +13,8 @@ internal object HardwareGamePassthrough {
     fun isGame(category: Int, flags: Int): Boolean =
         category == ApplicationInfo.CATEGORY_GAME || flags and ApplicationInfo.FLAG_IS_GAME != 0
 
-    fun isGame(info: ApplicationInfo?): Boolean = info != null && isGame(info.category, info.flags)
+    fun isGame(info: ApplicationInfo?): Boolean = info != null && isGame(
+        if (com.kingzcheung.xime.platform.AndroidPlatform.applicationCategory) info.category else -1, info.flags)
 
     fun active(enabled: Boolean, hardwareKeyboard: Boolean, game: Boolean, listed: Boolean = false): Boolean =
         hardwareKeyboard && (listed || enabled && game)

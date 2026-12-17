@@ -2,10 +2,12 @@ package com.kingzcheung.xime.service
 
 import android.view.InputDevice
 import android.view.KeyEvent
+import com.kingzcheung.xime.platform.AndroidPlatform
 
 /** Configuration.keyboard can describe virtual/OEM keys and can lag hot-plug events. */
 internal fun isTextKeyboardCandidate(device: InputDevice): Boolean =
-    device.isEnabled && !device.isVirtual && device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC &&
+    (!AndroidPlatform.inputDeviceEnabled || device.isEnabled) && !device.isVirtual &&
+        device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC &&
         device.supportsSource(InputDevice.SOURCE_KEYBOARD)
 
 /**

@@ -65,7 +65,7 @@ object FileLogger {
             }
             
             verboseLoggingEnabled = SettingsPreferences.isVerboseLoggingEnabled(context)
-            processSuffix = android.app.Application.getProcessName().substringAfter(':', "")
+            processSuffix = com.kingzcheung.xime.platform.AndroidCompat.processName(context).substringAfter(':', "")
                 .lowercase().filter { it.isLetterOrDigit() }.let { if (it.isEmpty()) "" else "-$it" }
             
             openLogFile()

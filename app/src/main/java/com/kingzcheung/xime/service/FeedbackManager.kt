@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
-import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -243,7 +242,7 @@ class FeedbackManager(private val context: Context) {
     private var prefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     fun initialize() {
-        hasAmplitudeControl = vibrator.hasAmplitudeControl()
+        hasAmplitudeControl = AndroidPlatform.vibrationEffect && vibrator.hasAmplitudeControl()
         if (AndroidPlatform.hapticQuery) {
             android.util.Log.i(
                 "FeedbackManager",
@@ -444,6 +443,13 @@ class FeedbackManager(private val context: Context) {
             if (view.performHapticFeedback(hfc, systemHapticFlags())) return
             // 系统没接（返回 false：厂商没映射这种触感、视图已脱离窗口等）时往下自己震，不让这一下没反馈。
         }
+        if (!AndroidPlatform.vibrationEffect) {
+            if (duration != 0L || bypassSystemKeyHaptic) {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(if (duration != 0L) duration else fallbackPulseMs(samsungTuned, false, longPress, light))
+            } else view.performHapticFeedback(hfc, systemHapticFlags())
+            return
+        }
         // 线性马达优先：按下和长按是满强度 click，抬起/光标是稍轻的 tick；
         // 时长由马达决定，振幅设置只调强弱。三星上系统默认时不再交给 KEYBOARD_TAP（偏重）。
         val primitive = if (light) VibrationEffect.Composition.PRIMITIVE_TICK else VibrationEffect.Composition.PRIMITIVE_CLICK
@@ -457,13 +463,13 @@ class FeedbackManager(private val context: Context) {
         // 其他厂商能调振幅的马达（自定义了振幅，或系统触感关着时的「启用」）只给十几毫秒，避免线性马达嗡嗡响。
         if (duration == 0L && (AndroidPlatform.hapticQuery || bypassPrimitives) && vibrator.hasVibrator()) {
             val amp = if (hasAmplitudeControl && amplitude != 0) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
-            vibrateTouch(VibrationEffect.createOneShot(fallbackPulseMs(samsungTuned, hasAmplitudeControl, longPress, light), amp))
+            vibrateOneShot(fallbackPulseMs(samsungTuned, hasAmplitudeControl, longPress, light), amp)
             return
         }
         if (duration != 0L) {
-            // 自定义时长只在「启用」里有；和上面一样经 vibrateTouch 标用途（三星照旧不标）。
-            vibrateTouch(VibrationEffect.createOneShot(duration,
-                if (hasAmplitudeControl && amplitude != 0) amplitude else VibrationEffect.DEFAULT_AMPLITUDE))
+            // 自定义时长只在「启用」里有；和上面一样标用途（三星照旧不标）。
+            vibrateOneShot(duration,
+                if (hasAmplitudeControl && amplitude != 0) amplitude else VibrationEffect.DEFAULT_AMPLITUDE)
         } else {
             view.performHapticFeedback(hfc, systemHapticFlags())
         }
@@ -527,7 +533,7 @@ class FeedbackManager(private val context: Context) {
         if (bypassPrimitives || !AndroidPlatform.hapticQuery) return false
         if (!vibrator.areAllPrimitivesSupported(primitive)) return false
         val scale = if (amplitude != 0) (amplitude / 255f).coerceIn(0.05f, 1f) else defaultScale
-        vibrateTouch(VibrationEffect.startComposition().addPrimitive(primitive, scale).compose())
+        HapticEffects.primitive(vibrator, primitive, scale, touchUsage())
         return true
     }
 
@@ -535,7 +541,7 @@ class FeedbackManager(private val context: Context) {
     private fun vibratePredefined(effect: Int): Boolean {
         if (bypassPrimitives || !AndroidPlatform.hapticQuery) return false
         if (vibrator.areAllEffectsSupported(effect) != Vibrator.VIBRATION_EFFECT_SUPPORT_YES) return false
-        vibrateTouch(VibrationEffect.createPredefined(effect))
+        HapticEffects.predefined(vibrator, effect, touchUsage())
         return true
     }
 
@@ -543,28 +549,30 @@ class FeedbackManager(private val context: Context) {
      * 跟随系统时标记为触摸反馈，随系统“触摸互动”强度；强制启用时不受系统开关影响。
      * 「启用」在非三星且非 vivo 机型上、系统触感开着时也标成触摸反馈（[enabledUsesTouchUsage]）。
      */
-    private fun vibrateTouch(effect: VibrationEffect) {
-        val touchUsage = hapticMode == HapticMode.FollowingSystem ||
-            enabledUsesTouchUsage(hapticMode == HapticMode.Enabled, samsungTuned, systemHapticEnabled(), vendor)
-        if (touchUsage && AndroidPlatform.touchVibrationUsage) {
-            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
-        } else {
-            vibrator.vibrate(effect)
-        }
-    }
+    private fun touchUsage(): Boolean = hapticMode == HapticMode.FollowingSystem ||
+        enabledUsesTouchUsage(hapticMode == HapticMode.Enabled, samsungTuned, systemHapticEnabled(), vendor)
+
+    private fun vibrateOneShot(duration: Long, amplitude: Int) =
+        HapticEffects.oneShot(vibrator, duration, amplitude, touchUsage())
 
     fun performVibration() {
         if (hapticMode == HapticMode.Disabled) return
         if (!vibrator.hasVibrator()) return
         val custom = hapticMode == HapticMode.Enabled
         val pressAmp = if (custom) pressAmplitude else 0
+        if (!AndroidPlatform.vibrationEffect) {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(if (custom && pressDuration != 0L) pressDuration
+                else fallbackPulseMs(samsungTuned, false, longPress = false, light = false))
+            return
+        }
         if (vibratePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, pressAmp)) return
         if (!samsungTuned && pressAmp == 0 && !(custom && pressDuration != 0L) &&
             vibratePredefined(VibrationEffect.EFFECT_CLICK)) return
         val duration = if (custom && pressDuration != 0L) pressDuration
             else fallbackPulseMs(samsungTuned, hasAmplitudeControl, longPress = false, light = false)
         val amplitude = if (hasAmplitudeControl && pressAmp != 0) pressAmp else VibrationEffect.DEFAULT_AMPLITUDE
-        vibrator.vibrate(VibrationEffect.createOneShot(duration, amplitude))
+        HapticEffects.oneShot(vibrator, duration, amplitude, touch = false)
     }
 }
 

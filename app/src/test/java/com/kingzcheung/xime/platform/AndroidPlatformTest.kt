@@ -39,9 +39,12 @@ class AndroidPlatformTest {
 
     @Test
     fun summaryListsWhatThisVersionHasAndLacks() {
+        val android7 = PlatformFeature.summary(25)
+        assertTrue(android7, android7.startsWith("API 25 | 有：无 | 没有："))
         val android9 = PlatformFeature.summary(28)
-        assertTrue(android9, android9.startsWith("API 28 | 有：无 | 没有："))
-        assertTrue(android9, "window_inset_types(30)" in android9)
+        val (available, unavailable) = android9.substringAfter("有：").split(" | 没有：")
+        assertTrue(android9, "notification_channel" in available && "image_decoder" in available)
+        assertTrue(android9, "window_inset_types(30)" in unavailable)
 
         val android12 = PlatformFeature.summary(31)
         val (has, lacks) = android12.substringAfter("有：").split(" | 没有：")

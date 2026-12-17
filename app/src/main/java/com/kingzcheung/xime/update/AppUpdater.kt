@@ -11,6 +11,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.platform.AndroidPlatform
 import com.kingzcheung.xime.model.DownloadMirrors
 import com.kingzcheung.xime.util.FileLogger
 import kotlinx.coroutines.CancellationException
@@ -323,13 +324,14 @@ object AppUpdater {
     /** 装之前先自己看一遍：是 CyIME、比现在的新、签名一致；否则系统安装程序只会报一句看不懂的冲突。 */
     private fun verifyApk(context: Context, apk: File): String? {
         val pm = context.packageManager
-        val archive = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
+        val archive = pm.getPackageArchiveInfo(apk.path, com.kingzcheung.xime.platform.AndroidCompat.signingFlags)
             ?: return "下载的安装包打不开，请重新下载"
         if (archive.packageName != context.packageName) return "下载的文件不是 CyIME 安装包"
-        val installed = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        if (archive.longVersionCode <= installed.longVersionCode) return "下载的安装包不比现在装的新，不用更新"
-        val newSigners = archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
-        val oldSigners = installed.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+        val installed = pm.getPackageInfo(context.packageName, com.kingzcheung.xime.platform.AndroidCompat.signingFlags)
+        if (com.kingzcheung.xime.platform.AndroidCompat.versionCode(archive) <=
+            com.kingzcheung.xime.platform.AndroidCompat.versionCode(installed)) return "下载的安装包不比现在装的新，不用更新"
+        val newSigners = com.kingzcheung.xime.platform.AndroidCompat.signers(archive).map { it.toCharsString() }.toSet()
+        val oldSigners = com.kingzcheung.xime.platform.AndroidCompat.signers(installed).map { it.toCharsString() }.toSet()
         // 个别系统读不出安装包的签名时交给系统安装程序把关。
         if (!newSigners.isNullOrEmpty() && !oldSigners.isNullOrEmpty() && newSigners != oldSigners) {
             return "安装包的签名和现在装的不一样，不能覆盖安装"
@@ -342,7 +344,7 @@ object AppUpdater {
      */
     fun install(context: Context, file: File): Boolean {
         val pm = context.packageManager
-        if (!pm.canRequestPackageInstalls()) {
+        if (AndroidPlatform.unknownAppSources && !pm.canRequestPackageInstalls()) {
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(intent) }

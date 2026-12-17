@@ -9,11 +9,28 @@ import androidx.annotation.ChecksSdkIntAtLeast
  * 规则（`PlatformApiGuardTest` 会查）：
  * - 只有 [AndroidPlatform] 读 `Build.VERSION.SDK_INT`，进程启动时读一次；
  * - 别处按能力名判断（`AndroidPlatform.windowBlur`），不再写 `SDK_INT >= 31`；
- * - 新用到一个 Android 9（API 28，minSdk）以后才有的系统接口，先在这里加一项，再在调用处用它。
+ * - 新用到一个 Android 7.1（API 25，minSdk）以后才有的系统接口，先在这里加一项，再在调用处用它。
  *
  * [minSdk] 改了，[AndroidPlatform] 里同名属性的 `@ChecksSdkIntAtLeast(api = …)` 要一起改（测试会对）。
  */
 enum class PlatformFeature(val minSdk: Int, val label: String) {
+    // —— API25 兼容 ——
+    NOTIFICATION_CHANNEL(Build.VERSION_CODES.O, "通知渠道（以下用普通通知）"),
+    AUDIO_FOCUS_REQUEST(Build.VERSION_CODES.O, "AudioFocusRequest（以下用旧音频焦点接口）"),
+    VIBRATION_EFFECT(Build.VERSION_CODES.O, "振幅和振动效果（以下用系统触感或时长脉冲）"),
+    CONTENT_QUERY_ARGS(Build.VERSION_CODES.O, "结构化媒体查询（以下用 selection/sortOrder）"),
+    UNKNOWN_APP_SOURCES(Build.VERSION_CODES.O, "按应用允许安装未知来源（以下交给安装器）"),
+    PROCESS_NAME(Build.VERSION_CODES.P, "Application.getProcessName（以下读当前进程）"),
+    SIGNING_INFO(Build.VERSION_CODES.P, "签名轮换信息（以下读 signatures）"),
+    IMAGE_DECODER(Build.VERSION_CODES.P, "ImageDecoder（以下用 BitmapFactory）"),
+    DISPLAY_CUTOUT(Build.VERSION_CODES.P, "屏幕缺口 inset 和窗口布局"),
+    INPUT_DEVICE_ENABLED(Build.VERSION_CODES.O_MR1, "查询输入设备启用状态（以下枚举系统已连接设备）"),
+    CLIPBOARD_TIMESTAMP(Build.VERSION_CODES.O, "剪贴板系统时间戳（以下记录首次观察时间）"),
+    CLEAR_PRIMARY_CLIP(Build.VERSION_CODES.P, "清空系统剪贴板（以下写入空内容）"),
+    ANIMATORS_ENABLED(Build.VERSION_CODES.O, "系统动画开关（以下读动画缩放设置）"),
+    APPLICATION_CATEGORY(Build.VERSION_CODES.O, "应用类别（以下读旧 isGame 标记）"),
+    IME_SELF_SHOW(Build.VERSION_CODES.P, "输入法请求显示自身（以下用旧输入法令牌接口）"),
+
     // —— 键盘窗口与底边 ——
     GESTURE_INSETS(Build.VERSION_CODES.Q, "手势区/可点区 inset，固定键盘可贴底"),
     GESTURE_EXCLUSION(Build.VERSION_CODES.Q, "调整键盘时屏蔽系统边缘手势"),
@@ -134,6 +151,37 @@ object AndroidPlatform {
         "Device: CyIME $appVersion | $deviceLabel | 厂商：${vendor.name.lowercase()} | " +
             "${rom?.let { "${it.label} | " }.orEmpty()}$versionLabel | " +
             "系统编译号：${Build.DISPLAY.orEmpty()}\nPlatform: ${summary()}"
+
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val notificationChannel: Boolean = has(PlatformFeature.NOTIFICATION_CHANNEL)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val audioFocusRequest: Boolean = has(PlatformFeature.AUDIO_FOCUS_REQUEST)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val vibrationEffect: Boolean = has(PlatformFeature.VIBRATION_EFFECT)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val contentQueryArgs: Boolean = has(PlatformFeature.CONTENT_QUERY_ARGS)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val unknownAppSources: Boolean = has(PlatformFeature.UNKNOWN_APP_SOURCES)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val processNameApi: Boolean = has(PlatformFeature.PROCESS_NAME)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val signingInfo: Boolean = has(PlatformFeature.SIGNING_INFO)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val imageDecoder: Boolean = has(PlatformFeature.IMAGE_DECODER)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val displayCutout: Boolean = has(PlatformFeature.DISPLAY_CUTOUT)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O_MR1)
+    val inputDeviceEnabled: Boolean = has(PlatformFeature.INPUT_DEVICE_ENABLED)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val clipboardTimestamp: Boolean = has(PlatformFeature.CLIPBOARD_TIMESTAMP)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val clearPrimaryClip: Boolean = has(PlatformFeature.CLEAR_PRIMARY_CLIP)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val animatorsEnabled: Boolean = has(PlatformFeature.ANIMATORS_ENABLED)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val applicationCategory: Boolean = has(PlatformFeature.APPLICATION_CATEGORY)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val imeSelfShow: Boolean = has(PlatformFeature.IME_SELF_SHOW)
 
     // —— 键盘窗口与底边 ——
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
